@@ -135,7 +135,10 @@ export const ROOMS: Room[] = [
   R('f_sit','Sitting Room',1,6.6,15.40,0.72,4.647,'living','carpet',['sofa','rug','tv','curtain'],2,{tour:true}),
   R('f_void','Void',1,6.6,15.40,4.647,9.42,'living','timberFloor',[],0,{void:true}),
   R('f_rstd','Study Robe',1,15.40,15.98,0.72,3.092,'store','carpet',['robe']),
-  R('f_std','Study',1,15.98,19.6,0.72,3.092,'study','timberFloor',['desk','curtain'],1,{tour:true}),
+  // x1 moved 19.6 -> 19.9 to close a gap against Ensuite's real west wall
+  // (see the comment on f_pri below) — 19.6 was a placeholder matched to
+  // the old, wrong f_pri/f_wr1 boundary, not a measurement of Study itself.
+  R('f_std','Study',1,15.98,19.9,0.72,3.092,'study','timberFloor',['desk','curtain'],1,{tour:true}),
   /**
    * Bed 2 / Robe 2 / Bathroom / Linen / WIR 2 / Bed 4 — re-measured off SK1
    * (vector wall pairing + a direct crop read, cross-checked against each
@@ -176,12 +179,32 @@ export const ROOMS: Room[] = [
    * the same wall, not a new measurement.
    */
   R('f_hea','Stair Head',1,15.40,18.39,3.092,5.0,'hall','timberFloor',[]),
-  R('f_pri','Principal Suite',1,19.6,25.9,2.6,5.0,'bed','carpet',['bed','rug','curtain'],2,{tour:true}),
-  R('f_wr1','WIR 1',1,19.6,21.6,0.9,2.4,'store','carpet',['robe']),
-  R('f_ens','Ensuite',1,21.8,24.0,0.9,2.6,'bath','ceramicTile',['bath'],0,{tour:true,skylight:true}),
-  // west edge moved 26.05 -> 26.42 to match fw_e2's corrected wall (see
-  // that wall's comment) — otherwise Bed4 and the balcony would overlap.
-  R('f_bal','Balcony',1,26.42,27.53,3.0,6.0,'outdoor','timberFloor',[],0,{outdoor:true,tour:true}),
+  /**
+   * Principal Suite / WIR 1 / Ensuite / Linen — re-measured with wallfill.py
+   * the same way as the rest of the floor. WIR 1 turned out not to be a
+   * room at all: the "wall" between it and Principal Suite is a 70mm-thick,
+   * 2.77m fitted wardrobe run with an 800mm gap to each side wall — real
+   * joinery, drawn solid the way this sheet draws all fixed fittings, but
+   * not a partition (it doesn't reach either wall). WIR 1 is dropped and
+   * folded into Principal Suite as a fixture. Ensuite is a single tiled
+   * room including its shower and niche (no dividing wall there either);
+   * modelled to the toilet/vanity's real footprint and NOT up into the
+   * niche recess, which would need Ensuite split into two rectangles to
+   * avoid overlapping Linen — the same trade-off as Sitting Room's alcove.
+   * Principal Suite's east wall (x 26.85, "ASD 2427" sliding door onto the
+   * balcony) was 900mm out — this is the exact wall Redline's stale-cache
+   * scale check already flagged as off by that amount; the fill measurement
+   * confirms the cache, not the old model.
+   */
+  R('f_pri','Principal Suite',1,22.478,26.85,0.44,5.0,'bed','carpet',['bed','robe','rug','curtain'],2,{tour:true}),
+  R('f_ens','Ensuite',1,19.9,22.388,0.44,2.052,'bath','ceramicTile',['bath'],0,{tour:true,skylight:true}),
+  R('f_lnp','Linen',1,21.548,22.388,2.052,3.022,'store','carpet',[]),
+  // west edge moved 26.42 -> 26.85 to match Principal Suite's corrected
+  // east wall above — Bed4's own wall (see fw_e2) genuinely sits 430mm
+  // further in than Principal Suite's, a real step in the balcony's west
+  // edge rather than a modelling error; a gap against Bed4 is the honest
+  // representation of that, not an overlap forced flat.
+  R('f_bal','Balcony',1,26.85,27.53,3.0,6.0,'outdoor','timberFloor',[],0,{outdoor:true,tour:true}),
 ];
 
 const W = (id:string,floor:0|1,x1:number,z1:number,x2:number,z2:number,mat:string,external:boolean,orient:Orient):Wall =>
@@ -277,7 +300,12 @@ export const WALLS: Wall[] = [
   W('fw_e2',1,26.42,5.625,26.42,9.42,'renderClad',true,'E'),
   W('fw_w',1,6.6,0.72,6.6,10.28,'renderClad',true,'W'),
   // first internal
-  W('fi_1',1,25.95,0.72,25.95,5.0,'studWall',false,'E'),
+  // Re-measured: Redline's own stale-cache scale check already flagged this
+  // one as 900mm out (SK1 face at 26.85) before today's fix — wallfill.py's
+  // fill measurement, and the "ASD 2427" slider label right on this wall,
+  // both land on the same number. d_bal (the door onto the balcony this
+  // wall carries) moves and widens to match, below.
+  W('fi_1',1,26.85,0.72,26.85,5.0,'studWall',false,'E'),
   // fi_2 removed: it was Bed4's old (wrong) east wall at x 25.95, made
   // redundant by fw_e2's correction to x 26.42 above — keeping both would
   // have left a 0.47 m sliver wall inside the re-measured Bed4.
@@ -303,30 +331,45 @@ export const WALLS: Wall[] = [
   // Linen/WIR2 internal divider — the one wall inside the cluster that is
   // genuinely thin and short; still a paired face, not an inference.
   W('fi_18',1,21.0,6.7,22.425,6.7,'studWall',false,'N'),
-  W('fi_12',1,19.5,5.0,19.5,5.625,'studWall',false,'E'),
+  // fi_12/o_f12 removed: that stub and its cased-opening workaround existed
+  // only because the old, wrong Landing rectangle (x 13.0-21.5) sealed
+  // itself off from Principal Suite/Bed4/WIR1/Ensuite with no way past —
+  // see o_f12's old comment. Landing is now one real rectangle the full
+  // width of the corridor (see f_lnd above) and reaches every room it
+  // borders through an actual door, so the patch has nothing left to fix.
   /**
-   * NOT YET FIXED — flagged so the measurement isn't lost, not applied.
-   * Currently one run x=19.5 to 25.95 at z=5.0, which the user reports as
-   * sealing Bed4 and Principal Suite off from each other with no way past.
-   * Re-measured off SK1: the real paired faces are at z=5.56/5.65
-   * (centreline 5.605), covering only x=22.39-26.85 — a regular-pitch
-   * dashed line at z=5.61, almost exactly between those two faces, is a
-   * roofline, not a third wall. West of x=22.39 there is no wall on this
-   * axis at all, which is the missing hallway.
+   * x-range now fixed: the real paired faces are at z=5.56/5.65 (centreline
+   * 5.605), covering x=22.39-26.85, matching Principal Suite's corrected
+   * east wall above — a regular-pitch dashed line at z=5.61, almost exactly
+   * between those two faces, is a roofline, not a third wall. West of
+   * x=22.39 there is no wall on this axis at all, which is Landing's
+   * corridor running through underneath Bed2/Bath/WIR2 — already modelled
+   * by fi_11's own run, not this wall.
    *
-   * Applying that position directly (tried it) makes Principal Suite
-   * overlap the Landing by 1.7 m2, because f_pri's real footprint is
-   * evidently notched here — narrower at its north end than its south —
-   * and a single Room rectangle cannot represent that. Fixing this properly
-   * means splitting f_pri into two rectangles (or introducing a hallway
-   * room for the gap) and re-deriving f_lnd's east edge and d_f5 to match,
-   * not a one-line coordinate change. Left as-is pending that.
+   * z-position NOT fixed: kept at 5.0, matching Landing's south edge,
+   * rather than moved to the measured 5.605 — Principal Suite's real north
+   * wall sits close enough to Bed2/Bath/WIR2's south wall (z=5.625) that
+   * moving it would all but erase Landing's corridor for x>22.39, and that
+   * needs its own resurvey of what's actually walkable there, not a
+   * one-line coordinate change riding on this fix.
    */
-  W('fi_13',1,19.5,5.0,25.95,5.0,'studWallAcoustic',false,'N'),
-  W('fi_14',1,19.5,0.72,19.5,5.0,'studWallAcoustic',false,'E'),
-  W('fi_15',1,19.6,2.45,21.7,2.45,'studWall',false,'N'),
-  W('fi_16',1,21.7,0.72,21.7,2.45,'studWall',false,'E'),
+  W('fi_13',1,22.478,5.0,26.85,5.0,'studWallAcoustic',false,'N'),
+  // Ensuite's real west wall — a paired face at x=19.87-19.94, matching
+  // both wallfill.py's measurement and Redline's own pre-existing
+  // stale-cache flag (370mm off) independently. Only runs to Ensuite's own
+  // z=3.022, not up to Landing — the old 0.72-5.0 run was inherited from
+  // when this wall was wrongly assumed to be Study's, before Study moved.
+  W('fi_14',1,19.9,0.72,19.9,3.022,'studWallAcoustic',false,'E'),
+  // fi_15/fi_16 repurposed: Linen's south wall and its divider from
+  // Ensuite — real, short, paired faces, not the old WIR1/Ensuite guess
+  // (WIR1 wasn't a walled room at all; see f_pri's comment).
+  W('fi_15',1,21.548,2.052,22.388,2.052,'studWall',false,'N'),
+  W('fi_16',1,21.59,2.052,21.59,3.022,'studWall',false,'E'),
   W('fi_17',1,22.425,5.625,22.425,9.42,'studWallAcoustic',false,'E'),
+  // Ensuite+Linen / Principal Suite divider — a paired face running most
+  // of the cluster's height, with an 820mm door-reveal gap that fi_15/
+  // fi_16's openings (below) land inside.
+  W('fi_21',1,22.478,0.44,22.478,5.0,'studWallAcoustic',false,'E'),
 ];
 
 export interface Stair {
@@ -434,7 +477,9 @@ export const OPENINGS: Opening[] = [
   O('d_g6',0,'gi_12',20.60,5.13,0.86,2.34,0,'door','doorSolid',0.9,'g_gar','g_hal','N'),
   O('d_g8',0,'gi_5',15.38,1.6,0.72,2.34,0,'door','doorSolid',0.9,'g_kit','g_wip','E'),
   // first doors
-  O('d_bal',1,'fi_1',25.95,3.6,2.2,2.15,0,'slider','glazingSingle',0.5,'f_pri','f_bal','E'),
+  // moved onto fi_1's corrected position; width matches "ASD 2427" exactly
+  // now instead of the old 2.2m guess.
+  O('d_bal',1,'fi_1',26.85,3.6,2.427,2.15,0,'slider','glazingSingle',0.5,'f_pri','f_bal','E'),
   /**
    * Sitting Room/Stair Head — the two rooms only share a wall where their
    * z-ranges overlap (3.09-4.65), right where SK1 marks "BALUSTRADE @1025mm
@@ -459,7 +504,9 @@ export const OPENINGS: Opening[] = [
   // Bath's own entry, off Landing directly — a clean paired door swing on
   // SK1, not inferred. Bath does not connect straight to WIR2; see d_f10.
   O('d_f10',1,'fi_11',19.5,5.625,0.82,2.34,0,'door','doorSolid',0.9,'f_lnd','f_bth','N'),
-  O('d_f5',1,'fi_13',21.0,5.0,0.9,2.34,0,'door','doorSolid',0.9,'f_lnd','f_pri','N'),
+  // x moved onto fi_13's corrected span (22.478-26.85) — 21.0 is now west
+  // of Principal Suite's real wall entirely.
+  O('d_f5',1,'fi_13',24.0,5.0,0.9,2.34,0,'door','doorSolid',0.9,'f_lnd','f_pri','N'),
   O('d_f6',1,'fi_11',23.5,5.625,0.82,2.34,0,'door','doorSolid',0.9,'f_lnd','f_bd4','N'),
   // Linen's own "820" door, on the wall it actually shares — with Bath, not
   // the landing. WIR2 has no door of its own onto Linen or Bath; it is only
@@ -480,9 +527,14 @@ export const OPENINGS: Opening[] = [
    */
   // z dropped from 5.7 to fit inside fi_12's shrunk span (Landing's north
   // wall moved to z 5.625, see fi_11) — same 1.2 m INFERENCE opening as before.
-  O('o_f12',1,'fi_12',19.5,5.3,1.2,2.34,0,'cased','doorSolid',1,'f_lnd','f_lnd','E'),
-  O('d_f7',1,'fi_16',21.7,1.6,0.7,2.34,0,'door','doorSolid',0.9,'f_wr1','f_ens','E'),
-  O('d_f8',1,'fi_15',20.5,2.45,0.8,2.34,0,'door','doorSolid',0.9,'f_pri','f_wr1','N'),
+  // "CSD 720" — Ensuite's own cavity slider, straight off Principal Suite,
+  // not off a WIR1 that doesn't exist as a walled room (see f_pri's
+  // comment). Position matches the schedule label directly.
+  O('d_f21',1,'fi_21',22.478,1.56,0.72,2.34,0,'slider','doorSolid',0.9,'f_ens','f_pri','E'),
+  // Linen's own "620" door. Off Principal Suite, the room it actually
+  // serves — INFERENCE on the exact swing (no drawn arc found in this
+  // crop), not on which two rooms it connects.
+  O('d_f22',1,'fi_21',22.478,2.5,0.62,2.34,0,'door','doorSolid',0.9,'f_lnp','f_pri','E'),
   // Bed2/Robe2's "3 x MIRROR SL/DOORS OPENING @ 2770" — a wide sliding
   // wardrobe front, not a hinged door; was wrongly modelled as a 0.72 m
   // door straight into WIR2 (which is nowhere near Bed2 in the real plan).

@@ -202,7 +202,25 @@ def wall_lines(table, min_len=0.9):
 
 
 def emit_ts(pdf, registration, window):
+    """
+    Two independent signals, both emitted, neither trusted alone.
+
+    wall_lines() finds a wall by pairing two parallel hairline strokes a
+    plausible thickness apart — the right signal for the many walls this
+    sheet draws as two plain lines, but it needs a 50-350mm gap between
+    the faces to pair them, so a wall whose two faces sit closer than
+    that (gw_e1's real match was 10mm away) never pairs and silently
+    drops out, even though the wall is right there on the page.
+    wallfill.py's wall_axes() reads the sheet's solid-black wall fills
+    directly — no pairing, no gap requirement, but it only sees the walls
+    this sheet actually draws as fills, which is not all of them (see
+    wallfill.py's own docstring). Emitting both, rather than trying to
+    pick the one true method, means Redline's scale check always has a
+    fresh line to compare against, from whichever signal actually drew
+    the wall in question.
+    """
     import fitz
+    import wallfill as wf
     doc = fitz.open(pdf)
     rows = []
     for floor, (page, ox, oz) in registration.items():
@@ -212,6 +230,11 @@ def emit_ts(pdf, registration, window):
             rows.append({'floor': floor, 'axis': 'h', 'at': at, 'spans': spans})
         for at, spans in sorted(V.items()):
             rows.append({'floor': floor, 'axis': 'v', 'at': at, 'spans': spans})
+        axes = wf.wall_axes(doc[page], ox, oz, window)
+        for at, e in sorted(axes['h'].items()):
+            rows.append({'floor': floor, 'axis': 'h', 'at': at, 'spans': e['spans']})
+        for at, e in sorted(axes['v'].items()):
+            rows.append({'floor': floor, 'axis': 'v', 'at': at, 'spans': e['spans']})
     import json
     body = ',\n  '.join(json.dumps(r) for r in rows)
     return TS_HEAD + '[\n  ' + body + ',\n];\n', len(rows)
